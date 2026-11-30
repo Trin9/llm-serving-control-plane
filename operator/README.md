@@ -1,8 +1,10 @@
 # operator
-// TODO(user): Add simple overview of use/purpose
+
+Kubebuilder-based controller for the `InferenceService` CRD (`serving.trin.io/v1`). Part of [llm-serving-control-plane](../README.md).
 
 ## Description
-// TODO(user): An in-depth paragraph about your project and overview of use
+
+Reconciles an `InferenceService` into a Deployment and a Service for a vLLM backend. `spec.resourceProfile` is mapped to CPU, memory and `nvidia.com/gpu` requests/limits, `nodeSelector`/`tolerations`/`affinity` are passed through to the Pod, and the controller reports `Ready`, `Progressing`, `Degraded`, `Available` and `Unknown` conditions. The CRD exposes a `/scale` subresource, so HPA/KEDA scale the `InferenceService` and the controller syncs the replica count to the Deployment.
 
 ## Getting Started
 
@@ -111,7 +113,7 @@ previously added to 'dist/chart/values.yaml' or 'dist/chart/manager/manager.yaml
 is manually re-applied afterwards.
 
 ## Contributing
-// TODO(user): Add detailed information on how you would like others to contribute to this project
+See the [root README](../README.md) for the project overview and boundaries.
 
 **NOTE:** Run `make help` for more information on all potential `make` targets
 

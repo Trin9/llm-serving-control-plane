@@ -39,6 +39,8 @@ The values above are from the saved load summaries; an earlier narrative rounded
 
 ## Autoscaling and Gateway rollout
 
+In an earlier AKS comparison, the original trigger used vLLM's `waiting` metric. During a three-minute test at concurrency 100, GPU utilization reached 100%, `running` stayed at 99–100, and `waiting` stayed at zero. HPA kept one replica. After changing the trigger to `running` with a threshold of 48 for the tested 0.5B setup, HPA requested a second replica within roughly 15–25 seconds of the load ramp. The replica was still loading when the test ended. This comparison measured the scaling decision and the replica startup separately.
+
 On 2026-10-11, the W7fix AKS exercise observed Cluster Autoscaler adding a GPU node from zero to one, followed by a real Gateway → vLLM request with official token usage and a Redis billing record. A subsequent KEDA/HPA scale-out from one to two serving replicas led Cluster Autoscaler to add a second GPU node. This does not demonstrate request-driven wake-up of a zero-replica model.
 
 In a separate Gateway rollout at 50 concurrent streams, the recorded results were zero HTTP 5xx responses and zero truncated SSE streams. There were also 37 TCP connection refusals, handled by client retries; this was not a zero-interruption rollout.
