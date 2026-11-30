@@ -1,44 +1,79 @@
 @startuml
 title Routing requests with the same extracted prefix
 left to right direction
+
 skinparam backgroundColor #FFFFFF
 skinparam shadowing false
-skinparam roundcorner 14
+skinparam roundcorner 12
 skinparam defaultFontName SansSerif
-skinparam defaultFontSize 14
+skinparam defaultFontSize 13
+skinparam nodesep 32
+skinparam ranksep 56
+skinparam padding 8
+
+skinparam titleFontSize 18
+skinparam titleFontColor #0F172A
+
 skinparam ArrowColor #64748B
 skinparam ArrowFontColor #475569
+skinparam ArrowFontSize 11
+
 skinparam componentStyle rectangle
 skinparam component {
   BackgroundColor #EFF6FF
   BorderColor #60A5FA
   FontColor #0F172A
+  BackgroundColor<<req>> #F1F5F9
+  BorderColor<<req>> #94A3B8
+  BackgroundColor<<gw>> #DBEAFE
+  BorderColor<<gw>> #3B82F6
+  BackgroundColor<<ok>> #DCFCE7
+  BorderColor<<ok>> #4ADE80
+  BackgroundColor<<busy>> #FEF3C7
+  BorderColor<<busy>> #FBBF24
+  BackgroundColor<<idle>> #F1F5F9
+  BorderColor<<idle>> #CBD5E1
 }
+
+skinparam packageStyle rectangle
 skinparam package {
   BackgroundColor #F8FAFC
   BorderColor #CBD5E1
   FontColor #334155
+  FontStyle bold
 }
 
-package "prefix-hash: cache affinity" as hash {
-  component "Same-prefix\nrequests" as hreq #F1F5F9
-  component "Gateway\nprefix hash" as hgw #DBEAFE
-  component "Pod A\nprefix cache" as ha #DCFCE7
-  component "Pod B" as hb #F1F5F9
-  hreq --> hgw
-  hgw --> ha : route to owner
-  ha -[hidden]down-> hb
+skinparam legend {
+  BackgroundColor #F8FAFC
+  BorderColor #CBD5E1
+  FontColor #475569
+  FontSize 12
 }
+
+hide stereotype
+
+' LR 模式下独立 package 会从下往上堆叠，因此先声明 load、后声明 hash
 package "prefix-load: affinity + spill" as load {
-  component "Same-prefix\nrequests" as lreq #F1F5F9
-  component "Gateway\nprefix hash + load" as lgw #DBEAFE
-  component "Pod A\nowner is busy" as la #FEF3C7
-  component "Pod B\nless busy" as lb #DCFCE7
+  component "Same-prefix\nrequests" as lreq <<req>>
+  component "Gateway\nprefix hash + load" as lgw <<gw>>
+  component "Pod A\nowner is busy" as la <<busy>>
+  component "Pod B\nless busy" as lb <<ok>>
+
   lreq --> lgw
   lgw --> la : prefer owner
   lgw --> lb : spill if less busy
 }
-hash -[hidden]down-> load
+
+package "prefix-hash: cache affinity" as hash {
+  component "Same-prefix\nrequests" as hreq <<req>>
+  component "Gateway\nprefix hash" as hgw <<gw>>
+  component "Pod A\nprefix cache" as ha <<ok>>
+  component "Pod B" as hb <<idle>>
+
+  hreq --> hgw
+  hgw --> ha : route to owner
+  hgw -[hidden]-> hb
+}
 
 legend bottom
   Load is measured inside each Gateway process; cache stays local to each Pod.
