@@ -18,6 +18,10 @@ A Kubernetes-based control plane for running and scaling LLM inference services.
 
 The Gateway is deployed separately from the model Pods. KEDA scales serving Pods; AKS Cluster Autoscaler manages GPU nodes. [PlantUML source](docs/diagrams/architecture.puml).
 
+The Operator reports rollout progress, readiness, and scheduling failures in `InferenceService` conditions. KEDA/HPA sets the desired replica count through `/scale`, and the Operator applies it to the Deployment.
+
+A Redis Lua script checks for duplicate charges, debits quota, and writes the ledger entry atomically. If an upstream stream ends before final usage arrives, the Gateway records the request as pending. If usage is known but the charge fails, it retries through the outbox.
+
 ## Quick start: CPU mock
 
 This starts the Gateway, Redis, and a mock vLLM server. It does not need Kubernetes or a GPU. Docker Engine, Docker Compose v2.24.4 or newer, Bash, Python 3, and curl are required. Run the following from the repository root in one shell; ports `6379`, `8000`, and `8080` must be available. The demo uses an unauthenticated Redis and is for local testing only.
@@ -93,6 +97,8 @@ The Gateway offers two prefix-aware routing strategies:
 
 ![How prefix-hash and prefix-load route requests](docs/assets/prefix-routing.svg)
 
+A separate two-replica test compared random routing with `prefix-hash` across 40 prefixes of about 16,000 characters each. Prefix affinity reduced the number of tokens computed during prefill by **42.2%**. Median TTFT fell from 1,131 ms to 118 ms, while p95 rose from 3,455 ms to 3,749 ms.
+
 On two T4-backed Qwen2.5-0.5B replicas with one Gateway, 96 simultaneous requests shared an 8,000-character prefix. The median of three trial-level TTFT p95 values fell from **915 ms to 663 ms** with `prefix-load`, compared with `prefix-hash`.
 
 ![TTFT p95 for prefix-hash and prefix-load on a single hot-prefix workload](docs/assets/prefix-load-ttft.svg)
@@ -107,13 +113,21 @@ In a separate 192-concurrency test, throughput rose from **66.81 to 167.11 reque
 
 The gains were not linear. The test used fixed client concurrency, so this is not a maximum-throughput benchmark. [Conditions and results](docs/experiments/aks-t4-results.md#replica-scaling).
 
+In a separate burst test at 192 concurrent requests, keeping one, two, or four replicas ready gave first-minute TTFT p95 values of 150.3, 99.5, and 107.6 ms, respectively. Two ready replicas met the 100 ms target for this workload.
+
+On a new GPU node, the Pod took 4 min 28 s from scheduling to readiness, including 2 min 33 s to pull the 8.6 GB image. When a DaemonSet pulled the image before the replica was created, the same interval fell to **1 min 56 s**. [Cold-start diagram source](docs/diagrams/cold-start.puml)
+
 ### Autoscaling and rollout
+
+In a three-minute test with 100 concurrent requests to one 0.5B replica, GPU utilization reached 100% but `waiting` stayed at zero, so the original trigger never fired. Single-replica load tests informed the new `running` thresholds of 48 for 0.5B and 12 for 7B AWQ. In the 0.5B retest, HPA raised the desired count from one to two about 15–25 seconds after load increased. The second replica was still loading when the test ended.
+
+> Autoscaling timeline to add. Compare `running`, `waiting`, and desired replicas across the two 0.5B tests, marking the load increase and scaling decision.
 
 An AKS exercise validated GPU node scale-out from zero to one and from one to two, together with a real vLLM request and usage accounting. A separate Gateway rollout under 50 concurrent streams recorded no 5xx responses or truncated streams; 37 TCP connection refusals were handled by client retries. [Experiment notes](docs/experiments/aks-t4-results.md#autoscaling-and-gateway-rollout).
 
-![Grafana TTFT and TPOT panels during the September 2026 Gateway restart exercise](docs/assets/grafana-gateway-rollout.png)
+Five failure drills covered GPU node loss, interrupted autoscaling metrics, Redis failure, Gateway restarts, and interrupted vLLM streams. Findings led to moving control-plane components to CPU nodes, enabling Redis AOF on a persistent volume, and fixing missing usage records for non-streaming requests. A periodic Watchdog heartbeat to Feishu helps detect interruptions in alert delivery.
 
-*Grafana during an earlier Gateway restart exercise on AKS (2026-09-20, 32 concurrent requests). This screenshot is from a separate run, not the 50-concurrency rollout above.*
+![Grafana TTFT and TPOT panels during the September 2026 Gateway restart exercise](docs/assets/grafana-gateway-rollout.png)
 
 ## Current design
 

@@ -4,7 +4,7 @@ left to right direction
 
 skinparam backgroundColor #FFFFFF
 skinparam shadowing false
-skinparam roundcorner 12
+skinparam roundcorner 0
 skinparam defaultFontName SansSerif
 skinparam defaultFontSize 13
 skinparam nodesep 36

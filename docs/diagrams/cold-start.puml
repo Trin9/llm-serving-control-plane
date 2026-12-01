@@ -1,0 +1,27 @@
+@startuml
+title vLLM Pod startup on an AKS GPU node
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 0
+skinparam defaultFontName SansSerif
+
+' Both clocks start when Kubernetes schedules the model Pod.
+concise "Cold node" as Cold
+concise "Image pre-pulled" as Warm
+scale 30 as 85 pixels
+@0
+Cold is "Pull image" #DBEAFE
+Warm is "Start Pod" #DCFCE7
+@116
+Warm is {-}
+@153
+Cold is "Finish startup" #DCFCE7
+@268
+Cold is {-}
+
+Cold@0 <-> @153 : Image pull (2 min 33 s)
+Cold@0 <-> @268 : Ready at 4 min 28 s
+Warm@0 <-> @116 : Ready at 1 min 56 s
+
+caption Elapsed seconds from Pod scheduling. In the second run the DaemonSet had already pulled the 8.6 GB image.
+@enduml
