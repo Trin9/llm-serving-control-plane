@@ -1,21 +1,24 @@
 @startuml
-title vLLM Pod startup on an AKS GPU node
-skinparam backgroundColor #FFFFFF
+title vLLM Pod startup time
+skinparam backgroundColor #F8FAFC
 skinparam shadowing false
 skinparam roundcorner 0
-skinparam defaultFontName SansSerif
+skinparam defaultFontName Arial
+skinparam defaultFontColor #0F172A
+skinparam titleFontSize 22
+skinparam arrowColor #64748B
 
 ' Both clocks start when Kubernetes schedules the model Pod.
 concise "Cold node" as Cold
 concise "Image pre-pulled" as Warm
 scale 30 as 85 pixels
 @0
-Cold is "Pull image" #DBEAFE
-Warm is "Start Pod" #DCFCE7
+Cold is "Image pull" #94A3B8
+Warm is "Start Pod" #7DD3FC
 @116
 Warm is {-}
 @153
-Cold is "Finish startup" #DCFCE7
+Cold is "Remaining startup" #94A3B8
 @268
 Cold is {-}
 

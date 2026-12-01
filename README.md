@@ -115,7 +115,9 @@ The gains were not linear. The test used fixed client concurrency, so this is no
 
 In a separate burst test at 192 concurrent requests, keeping one, two, or four replicas ready gave first-minute TTFT p95 values of 150.3, 99.5, and 107.6 ms, respectively. Two ready replicas met the 100 ms target for this workload.
 
-On a new GPU node, the Pod took 4 min 28 s from scheduling to readiness, including 2 min 33 s to pull the 8.6 GB image. When a DaemonSet pulled the image before the replica was created, the same interval fell to **1 min 56 s**. [Cold-start diagram source](docs/diagrams/cold-start.puml)
+On a new GPU node, the Pod took 4 min 28 s from scheduling to readiness, including 2 min 33 s to pull the 8.6 GB image. When a DaemonSet pulled the image before the replica was created, the same interval fell to **1 min 56 s**.
+
+![Pod scheduling-to-ready time with and without image pre-pulling](docs/assets/cold-start.svg)
 
 ### Autoscaling and rollout
 
