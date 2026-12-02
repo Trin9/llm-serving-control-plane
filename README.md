@@ -125,11 +125,22 @@ In a three-minute test with 100 concurrent requests to one 0.5B replica, GPU uti
 
 > Autoscaling timeline to add. Compare `running`, `waiting`, and desired replicas across the two 0.5B tests, marking the load increase and scaling decision.
 
-An AKS exercise validated GPU node scale-out from zero to one and from one to two, together with a real vLLM request and usage accounting. A separate Gateway rollout under 50 concurrent streams recorded no 5xx responses or truncated streams; 37 TCP connection refusals were handled by client retries. [Experiment notes](docs/experiments/aks-t4-results.md#autoscaling-and-gateway-rollout).
+An AKS exercise validated GPU node scale-out from zero to one and from one to two, including a real vLLM request and usage accounting. [Experiment notes](docs/experiments/aks-t4-results.md#autoscaling-and-gateway-rollout)
 
 Five failure drills covered GPU node loss, interrupted autoscaling metrics, Redis failure, Gateway restarts, and interrupted vLLM streams. Findings led to moving control-plane components to CPU nodes, enabling Redis AOF on a persistent volume, and fixing missing usage records for non-streaming requests. A periodic Watchdog heartbeat to Feishu helps detect interruptions in alert delivery.
 
-![Grafana TTFT and TPOT panels during the September 2026 Gateway restart exercise](docs/assets/grafana-gateway-rollout.png)
+#### Gateway rollout drills
+
+| Drill | Client observations |
+|---|---|
+| 2026-09-20, 32 concurrent requests, rolling restart followed by deletion of one Gateway Pod | 770 successful requests, 27 connection-level errors, and zero HTTP 5xx responses. In-flight SSE streams were cut short. A replacement Pod became ready 17 seconds after deletion. |
+| 2026-10-11, 50 concurrent requests, rolling restart with graceful draining | Zero HTTP 5xx responses and zero truncated SSE streams. Clients retried 37 refused TCP connections. |
+
+The drills used different concurrency levels and fault scenarios. The first exposed interruptions to in-flight streams, and the second verified graceful draining during a rolling restart. [50-concurrency drill notes](docs/experiments/aks-t4-results.md#autoscaling-and-gateway-rollout)
+
+#### Observability screenshot
+
+The Grafana panels show Gateway time to first token (TTFT) and average time per output token (TPOT) during the September 20 drill at 32 concurrent requests. [View the Grafana latency panels](docs/assets/grafana-gateway-rollout.png)
 
 ## Current design
 
